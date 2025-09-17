@@ -176,4 +176,6 @@ class Bot:
             self._log("Señal de detención enviada al bot.")
             # No es necesario hacer join aquí para no bloquear la GUI
 
-# El bot ahora se inicia desde gui.py, no desde aquí.
+if __name__ == '__main__':
+    bot = Bot()
+    bot.run()

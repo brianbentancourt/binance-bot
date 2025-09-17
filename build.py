@@ -3,71 +3,89 @@ import subprocess
 import os
 import platform
 
-if __name__ == "__main__":
-    print("Iniciando el proceso de compilación...")
+def get_version():
+    if not os.path.exists("version.txt"):
+        with open("version.txt", "w") as f:
+            f.write("1.0.0")
+        return "1.0.0"
+    with open("version.txt", "r") as f:
+        return f.read().strip()
 
-    main_script = "gui.py"
-    exe_name = "BinanceBot"
+def increment_version(version):
+    parts = version.split('.')
+    parts[-1] = str(int(parts[-1]) + 1)
+    new_version = ".".join(parts)
+    with open("version.txt", "w") as f:
+        f.write(new_version)
+    return new_version
+
+def build_executable(script, name, is_gui=True):
+    print(f"--- Compilando {name} ---")
+    
     icon_path = "logo.ico"
-
-    # Opciones de PyInstaller
+    
     pyinstaller_options = [
         "--noconfirm",
-        "--onefile",      # Crear un solo ejecutable
-        "--windowed",     # Sin consola de fondo al ejecutar la GUI
-        f"--name={exe_name}",
+        "--onefile",
+        f"--name={name}",
     ]
 
+    if is_gui:
+        pyinstaller_options.append("--windowed")
+    
     if icon_path and os.path.exists(icon_path):
         pyinstaller_options.append(f"--icon={icon_path}")
 
-    # Archivos de datos que deben incluirse. PyInstaller los buscará y añadirá.
-    # El separador es ':' para todas las plataformas según la documentación de PyInstaller.
     data_to_add = [
-        "config.py",
-        "strategy.py",
-        "logger.py",
-        ".env",
-        "logo.png",
-        "logo.ico"
+        "config.py", "strategy.py", "logger.py", ".env", 
+        "logo.png", "logo.ico", "version.txt"
     ]
 
     for data_file in data_to_add:
         if os.path.exists(data_file):
-            print(f"Añadiendo archivo de datos: {data_file}")
             pyinstaller_options.append(f"--add-data={data_file}:.")
         else:
-            print(f"Advertencia: No se encontró el archivo opcional '{data_file}'. No se incluirá.")
+            print(f"Advertencia: No se encontró '{data_file}'.")
 
-    # --- SOLUCIÓN para el error de 'dateparser' ---
-    # PyInstaller no encuentra los datos de esta librería, hay que añadirla manualmente.
     try:
         import dateparser
-        # La ruta a los datos de dateparser
         dateparser_path = os.path.join(os.path.dirname(dateparser.__file__), "data")
         if os.path.exists(dateparser_path):
-            print(f"Añadiendo datos de la librería 'dateparser' desde: {dateparser_path}")
-            # Se usa os.pathsep que es ';' en Windows y ':' en Linux/Mac
             pyinstaller_options.append(f"--add-data={dateparser_path}{os.pathsep}dateparser/data")
     except ImportError:
-        print("Advertencia: No se pudo importar 'dateparser'. Si es una dependencia, la compilación podría fallar.")
-    # --- FIN DE LA SOLUCIÓN ---
+        print("Advertencia: 'dateparser' no encontrado.")
 
-    # Comando completo
-    command = ["pyinstaller"] + pyinstaller_options + [main_script]
-
-    print("\nComando de PyInstaller a ejecutar:")
-    print(f"==> {' '.join(command)}\n")
+    command = ["pyinstaller"] + pyinstaller_options + [script]
+    
+    print("Comando de PyInstaller a ejecutar:")
+    print(f"==> {' '.join(command)}")
 
     try:
         subprocess.run(command, check=True, shell=True)
         print("\n" + "*"*50)
-        print("¡ÉXITO!")
-        print(f"El ejecutable se ha creado en: {os.path.join(os.getcwd(), 'dist', f'{exe_name}.exe')}")
+        print(f"¡ÉXITO! El ejecutable se ha creado en: {os.path.join(os.getcwd(), 'dist', f'{name}.exe')}")
         print("*"*50 + "\n")
-    except subprocess.CalledProcessError as e:
-        print(f"\nError durante la compilación: {e}")
-        print("Asegúrate de que todas las dependencias están instaladas correctamente.")
-    except FileNotFoundError:
-        print("\nError: PyInstaller no está instalado.")
-        print("Por favor, instálalo ejecutando: pip install pyinstaller")
+        return True
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print(f"Error durante la compilación de {name}: {e}")
+        return False
+
+if __name__ == "__main__":
+    print("Iniciando el proceso de compilación...")
+    
+    version = get_version()
+    print(f"Versión actual: {version}")
+
+    gui_name = f"BinanceBot_GUI_v{version}"
+    cli_name = f"BinanceBot_CLI_v{version}"
+
+    # Compilar ambas versiones
+    gui_success = build_executable("gui.py", gui_name, is_gui=True)
+    cli_success = build_executable("main.py", cli_name, is_gui=False)
+
+    # Incrementar versión solo si ambas compilaciones fueron exitosas
+    if gui_success and cli_success:
+        new_version = increment_version(version)
+        print(f"Versión incrementada a: {new_version}")
+    else:
+        print("No se incrementará la versión debido a errores en la compilación.")

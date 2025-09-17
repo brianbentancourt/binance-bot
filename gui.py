@@ -69,7 +69,15 @@ TOOLTIP_TEXTS = {
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("Binance Trading Bot")
+
+        # --- Cargar Versión ---
+        try:
+            with open(resource_path("version.txt"), 'r') as f:
+                self.version = f.read().strip()
+        except FileNotFoundError:
+            self.version = "?.?.?"
+
+        self.title(f"Binance Trading Bot v{self.version}")
         self.geometry("800x700")
         self.iconbitmap(resource_path('logo.ico'))
         self.grid_columnconfigure(0, weight=1)
