@@ -26,3 +26,14 @@ __pycache__/
 .vscode/
 .idea/
 .qodo/
+
+# Cache de velas del backtester
+data/
+trades_testnet.csv
+trades_testnet_check.csv
+bot.log
+bot.log.1
+data/baseline*.json
+
+# Cuentas y registros de la simulación
+simulacion/

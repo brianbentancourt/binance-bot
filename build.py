@@ -1,7 +1,7 @@
 # build.py
 import subprocess
 import os
-import platform
+import sys
 
 def get_version():
     if not os.path.exists("version.txt"):
@@ -36,14 +36,22 @@ def build_executable(script, name, is_gui=True):
     if icon_path and os.path.exists(icon_path):
         pyinstaller_options.append(f"--icon={icon_path}")
 
+    # NUNCA incluir aquí .env, config.json ni state.json: PyInstaller --onefile
+    # solo comprime, no cifra, y cualquiera que reciba el .exe puede extraerlos.
+    # Las credenciales las carga el usuario final desde la pestaña Configuración.
     data_to_add = [
-        "config.py", "strategy.py", "logger.py", ".env", 
+        "config.py", "strategy.py", "logger.py",
         "logo.png", "logo.ico", "version.txt"
     ]
 
+    SECRET_FILES = {".env", "config.json", "state.json"}
     for data_file in data_to_add:
+        if os.path.basename(data_file) in SECRET_FILES:
+            raise SystemExit(
+                f"ABORTADO: '{data_file}' contiene datos sensibles y no puede empaquetarse."
+            )
         if os.path.exists(data_file):
-            pyinstaller_options.append(f"--add-data={data_file}:.")
+            pyinstaller_options.append(f"--add-data={data_file}{os.pathsep}.")
         else:
             print(f"Advertencia: No se encontró '{data_file}'.")
 
@@ -55,13 +63,17 @@ def build_executable(script, name, is_gui=True):
     except ImportError:
         print("Advertencia: 'dateparser' no encontrado.")
 
-    command = ["pyinstaller"] + pyinstaller_options + [script]
-    
+    # Se invoca como módulo del intérprete actual, no como comando suelto:
+    # así se usa el mismo entorno que tiene instaladas las dependencias y no
+    # depende de que "pyinstaller" esté en el PATH del sistema (si no lo está,
+    # el build falla con "no se reconoce como un comando").
+    command = [sys.executable, "-m", "PyInstaller"] + pyinstaller_options + [script]
+
     print("Comando de PyInstaller a ejecutar:")
     print(f"==> {' '.join(command)}")
 
     try:
-        subprocess.run(command, check=True, shell=True)
+        subprocess.run(command, check=True)
         print("\n" + "*"*50)
         print(f"¡ÉXITO! El ejecutable se ha creado en: {os.path.join(os.getcwd(), 'dist', f'{name}.exe')}")
         print("*"*50 + "\n")
@@ -72,7 +84,14 @@ def build_executable(script, name, is_gui=True):
 
 if __name__ == "__main__":
     print("Iniciando el proceso de compilación...")
-    
+
+    try:
+        import PyInstaller  # noqa: F401
+    except ImportError:
+        raise SystemExit(
+            "PyInstaller no está instalado en este intérprete.\n"
+            f"Instalalo con:  {sys.executable} -m pip install pyinstaller")
+
     version = get_version()
     print(f"Versión actual: {version}")
 

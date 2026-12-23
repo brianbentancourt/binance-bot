@@ -1,0 +1,24 @@
+# Secretos y datos de la cuenta: nunca deben entrar en la imagen
+.env
+config.json
+state.json
+trades.csv
+
+# Artefactos de build
+dist/
+build/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+env/
+.venv/
+
+# Git / IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+.qodo/
